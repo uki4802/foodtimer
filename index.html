@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WANI's Smart Ramen Chef</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;700&display=swap');
+        body { font-family: 'Pretendard', sans-serif; background-color: #fdf2f2; }
+        .timer-ring { transition: stroke-dashoffset 1s linear; }
+        .step-active { border-left: 4px solid #ef4444; background-color: #fef2f2; }
+    </style>
+</head>
+<body class="h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-red-600 text-white py-4 px-6 flex justify-between items-center shadow-lg">
+        <div class="flex items-center gap-2">
+            <span class="text-2xl">🍜</span>
+            <h1 class="text-xl font-bold tracking-tight">스마트 라면 셰프</h1>
+        </div>
+        <div class="text-sm opacity-90">Developer: <span class="font-bold text-yellow-300">완이 (WANI)</span></div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        <!-- Left: Configuration Panel -->
+        <aside class="w-1/3 border-r bg-white p-6 overflow-y-auto shadow-inner">
+            <div class="space-y-6">
+                <!-- Language -->
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">🌐 Language / 언어</label>
+                    <select id="lang-select" class="w-full border p-2.5 rounded-xl focus:ring-2 focus:ring-red-500 outline-none">
+                        <option value="ko">한국어 (Korean)</option>
+                        <option value="en">English (영어)</option>
+                        <option value="ja">日本語 (Japanese)</option>
+                        <option value="zh">中文 (Chinese)</option>
+                        <option value="es">Español (Spanish)</option>
+                        <option value="de">Deutsch (German)</option>
+                        <option value="vi">Tiếng Việt (Vietnamese)</option>
+                    </select>
+                </div>
+
+                <!-- Ramen Type -->
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2" id="label-ramen">🍜 라면 종류</label>
+                    <select id="ramen-type" class="w-full border p-2.5 rounded-xl">
+                        <option value="shin">신라면 (Shin Ramyun)</option>
+                        <option value="jin">진라면 (Jin Ramyun)</option>
+                        <option value="an">안성탕면 (Ansungtangmyun)</option>
+                        <option value="jjapa">짜파게티 (Jjapaghetti)</option>
+                        <option value="neoguri">너구리 (Neoguri)</option>
+                    </select>
+                </div>
+
+                <!-- Heat Source -->
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2" id="label-heat">🔥 열원 선택 (물 끓는 시간 자동조절)</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="selectHeat('gas')" id="heat-gas" class="py-2.5 rounded-xl border-2 border-red-500 bg-red-50 text-red-700 font-bold">가스레인지</button>
+                        <button onclick="selectHeat('induction')" id="heat-induction" class="py-2.5 rounded-xl border-2 border-gray-200 bg-gray-50 text-gray-500 font-bold">인덕션</button>
+                    </div>
+                </div>
+
+                <!-- Toppings -->
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2" id="label-topping">🥬 추가 토핑</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="flex items-center gap-2 p-2 border rounded-lg cursor-pointer hover:bg-red-50 transition">
+                            <input type="checkbox" class="topping-check" value="rice"> <span id="t-rice">떡국떡</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2 border rounded-lg cursor-pointer hover:bg-red-50 transition">
+                            <input type="checkbox" class="topping-check" value="onion"> <span id="t-onion">파</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2 border rounded-lg cursor-pointer hover:bg-red-50 transition">
+                            <input type="checkbox" class="topping-check" value="cheese"> <span id="t-cheese">치즈</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Egg -->
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2" id="label-egg">🥚 계란 취향</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="selectEgg('none')" id="egg-none" class="py-2 border-2 rounded-lg bg-red-50 border-red-500 text-red-700 text-xs font-bold">안넣음</button>
+                        <button onclick="selectEgg('half')" id="egg-half" class="py-2 border-2 rounded-lg border-gray-200 text-xs font-bold">반숙</button>
+                        <button onclick="selectEgg('full')" id="egg-full" class="py-2 border-2 rounded-lg border-gray-200 text-xs font-bold">완숙</button>
+                    </div>
+                </div>
+
+                <button id="btn-create-recipe" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-4 rounded-2xl shadow-lg transition transform active:scale-95 text-lg">
+                    레시피 생성 & 타이머 시작
+                </button>
+            </div>
+        </aside>
+
+        <!-- Right: Timer & Status Panel -->
+        <main class="flex-1 p-10 flex flex-col items-center justify-center bg-gray-50 relative">
+            <div id="welcome-view" class="text-center space-y-4">
+                <div class="text-8xl animate-bounce">👨‍🍳</div>
+                <h2 class="text-2xl font-bold text-gray-800">준비되셨나요?</h2>
+                <p class="text-gray-500">옵션을 선택하고 버튼을 누르면 정밀 타이머가 시작됩니다.</p>
+            </div>
+
+            <div id="cooking-view" class="hidden w-full max-w-2xl space-y-8 flex flex-col items-center">
+                <!-- Step Header -->
+                <div class="text-center space-y-2">
+                    <span id="step-badge" class="px-4 py-1 bg-red-100 text-red-600 rounded-full text-sm font-bold uppercase tracking-wider">Step 1</span>
+                    <h2 id="step-title" class="text-4xl font-black text-gray-900">물 끓이기</h2>
+                    <p id="step-instruction" class="text-xl text-gray-600">냄비에 물 550ml를 넣고 불을 켜주세요.</p>
+                </div>
+
+                <!-- Timer Circle -->
+                <div class="relative w-80 h-80 flex items-center justify-center">
+                    <svg class="w-full h-full transform -rotate-90">
+                        <circle cx="160" cy="160" r="150" stroke="#e2e8f0" stroke-width="12" fill="transparent" />
+                        <circle id="progress-bar" cx="160" cy="160" r="150" stroke="#ef4444" stroke-width="12" fill="transparent"
+                                stroke-dasharray="942.48" stroke-dashoffset="0" class="timer-ring" />
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center space-y-1">
+                        <span id="timer-text" class="text-7xl font-mono font-bold text-gray-800">00:00</span>
+                        <span id="status-label" class="text-sm font-bold text-gray-400 tracking-widest uppercase">READY</span>
+                    </div>
+                </div>
+
+                <!-- Controls -->
+                <div class="flex gap-4 w-full">
+                    <button id="btn-play-pause" class="flex-1 bg-green-500 hover:bg-green-600 text-white font-bold py-5 rounded-3xl shadow-xl transition flex items-center justify-center gap-2 text-xl">
+                         <span id="play-icon">▶</span> <span id="play-text">시작</span>
+                    </button>
+                    <button id="btn-skip" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-bold py-5 rounded-3xl shadow-xl transition flex items-center justify-center gap-2 text-xl">
+                        <span id="next-text">다음 단계로</span> ⏭️
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // --- Configuration & Data ---
+        const apiKey = "";
+        const translations = {
+            ko: {
+                ready: "준비", boil_water: "물 끓이기", boil_desc: (h) => `${h === 'gas' ? '가스레인지' : '인덕션'} 화력으로 물을 끓입니다.`,
+                add_main: "면과 스프 넣기", add_main_desc: "면, 건더기 스프, 분말 스프를 모두 넣어주세요.",
+                add_topping: "토핑 넣기", add_topping_desc: (t) => `${t}을(를) 넣어주세요.`,
+                add_egg: "계란 넣기", add_egg_desc: (type) => `${type === 'half' ? '반숙' : '완숙'}을 위해 계란을 투하합니다.`,
+                finish: "조리 완료!", finish_desc: "불을 끄고 맛있게 드세요! 개발자 완이가 응원합니다.",
+                start: "시작", pause: "일시정지", next: "다음 단계로", done: "맛있게 드세요!"
+            },
+            en: {
+                ready: "READY", boil_water: "Boil Water", boil_desc: (h) => `Boiling water using ${h === 'gas' ? 'Gas Stove' : 'Induction'}.`,
+                add_main: "Add Noodles & Soup", add_main_desc: "Add noodles and all soup packets now.",
+                add_topping: "Add Toppings", add_topping_desc: (t) => `Add ${t} to the pot.`,
+                add_egg: "Add Egg", add_egg_desc: (type) => `Adding egg for ${type === 'half' ? 'soft' : 'hard'} boiled style.`,
+                finish: "Done!", finish_desc: "Turn off the heat. Enjoy! Developer WANI cheers for you.",
+                start: "Start", pause: "Pause", next: "Next Step", done: "Enjoy!"
+            },
+            ja: {
+                ready: "準備", boil_water: "お湯を沸かす", boil_desc: (h) => `${h === 'gas' ? 'ガスコンロ' : 'IH'}でお湯を沸かします。`,
+                add_main: "麺とスープを入れる", add_main_desc: "麺とスープをすべて入れてください。",
+                add_topping: "トッピング投入", add_topping_desc: (t) => `${t}を入れてください。`,
+                add_egg: "卵を入れる", add_egg_desc: (type) => `${type === 'half' ? '半熟' : '完熟'}にするために卵を入れます。`,
+                finish: "完成！", finish_desc: "召し上がれ！開発者WANIが応援します。",
+                start: "開始", pause: "停止", next: "次へ", done: "召し上がれ"
+            },
+            zh: {
+                ready: "准备", boil_water: "烧水", boil_desc: (h) => `使用${h === 'gas' ? '燃气灶' : '电磁炉'}烧水。`,
+                add_main: "放面和调料", add_main_desc: "请放入面条和所有调料包。",
+                add_topping: "加配料", add_topping_desc: (t) => `加入${t}。`,
+                add_egg: "加鸡蛋", add_egg_desc: (type) => `放入鸡蛋以制作${type === 'half' ? '糖心' : '全熟'}蛋。`,
+                finish: "煮好了！", finish_desc: "请享用！开发者WANI为您加油。",
+                start: "开始", pause: "暂停", next: "下一步", done: "请享用"
+            },
+            es: {
+                ready: "LISTO", boil_water: "Hervir agua", boil_desc: (h) => `Hirviendo agua en ${h === 'gas' ? 'estufa de gas' : 'inducción'}.`,
+                add_main: "Añadir fideos", add_main_desc: "Añada los fideos y la sopa.",
+                add_topping: "Añadir ingredientes", add_topping_desc: (t) => `Añada ${t}.`,
+                add_egg: "Añadir huevo", add_egg_desc: (type) => `Añadiendo huevo ${type === 'half' ? 'pasado por agua' : 'cocido'}.`,
+                finish: "¡Listo!", finish_desc: "¡Buen provecho! El desarrollador WANI te apoya.",
+                start: "Empezar", pause: "Pausa", next: "Siguiente", done: "¡Buen provecho!"
+            },
+            de: {
+                ready: "BEREIT", boil_water: "Wasser kochen", boil_desc: (h) => `Wasser kochen auf ${h === 'gas' ? 'Gasherd' : 'Induktion'}.`,
+                add_main: "Nudeln hinzufügen", add_main_desc: "Nudeln und Suppenpulver hinzufügen.",
+                add_topping: "Zutaten hinzufügen", add_topping_desc: (t) => `Fügen Sie ${t} hinzu.`,
+                add_egg: "Ei hinzufügen", add_egg_desc: (type) => `Ei für ${type === 'half' ? 'weich' : 'hart'} gekocht hinzufügen.`,
+                finish: "Fertig!", finish_desc: "Guten Appetit! Entwickler WANI wünscht viel Spaß.",
+                start: "Start", pause: "Pause", next: "Weiter", done: "Guten Appetit"
+            },
+            vi: {
+                ready: "SẴN SÀNG", boil_water: "Đun nước", boil_desc: (h) => `Đang đun nước bằng ${h === 'gas' ? 'Bếp ga' : 'Bếp từ'}.`,
+                add_main: "Cho mì vào", add_main_desc: "Cho mì và tất cả các gói gia vị vào.",
+                add_topping: "Cho topping", add_topping_desc: (t) => `Cho thêm ${t} vào.`,
+                add_egg: "Cho trứng", add_egg_desc: (type) => `Cho trứng để làm trứng ${type === 'half' ? 'lòng đào' : 'chín'}.`,
+                finish: "Xong!", finish_desc: "Chúc bạn ngon miệng! Nhà phát triển WANI ủng hộ bạn.",
+                start: "Bắt đầu", pause: "Tạm dừng", next: "Tiếp theo", done: "Ngon miệng!"
+            }
+        };
+
+        const ramenData = {
+            shin: { name: "신라면", noodleTime: 270 },
+            jin: { name: "진라면", noodleTime: 240 },
+            an: { name: "안성탕면", noodleTime: 270 },
+            jjapa: { name: "짜파게티", noodleTime: 300 },
+            neoguri: { name: "너구리", noodleTime: 300 }
+        };
+
+        // --- State ---
+        let lang = 'ko';
+        let heatSource = 'gas';
+        let eggType = 'none';
+        let steps = [];
+        let currentStepIdx = 0;
+        let timeLeft = 0;
+        let totalStepTime = 0;
+        let timerInterval = null;
+        let isPaused = true;
+
+        // --- Core Functions ---
+        async function announce(text) {
+            // Remove emojis from text for TTS
+            const cleanText = text.replace(/[\u{1F300}-\u{1F9FF}]/gu, '').replace(/[\u{2600}-\u{27BF}]/gu, '');
+            
+            const voices = {
+                ko: "Kore", en: "Zephyr", ja: "Aoede", zh: "Leda", es: "Charon", de: "Fenrir", vi: "Kore"
+            };
+
+            const payload = {
+                contents: [{ parts: [{ text: cleanText }] }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: { prebuiltVoiceConfig: { voiceName: voices[lang] || "Kore" } }
+                    }
+                }
+            };
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                const audioBase64 = data.candidates[0].content.parts[0].inlineData.data;
+                
+                // Audio Playback Logic
+                const audioBlob = b64ToBlob(audioBase64, 'audio/wav');
+                const url = URL.createObjectURL(audioBlob);
+                const audio = new Audio(url);
+                audio.play();
+            } catch (e) { console.error("TTS Failed", e); }
+        }
+
+        function b64ToBlob(b64, type) {
+            const bin = atob(b64);
+            const array = new Uint8Array(bin.length);
+            for(let i=0; i<bin.length; i++) array[i] = bin.charCodeAt(i);
+            return new Blob([array], {type});
+        }
+
+        function selectHeat(h) {
+            heatSource = h;
+            document.getElementById('heat-gas').className = h === 'gas' ? "py-2.5 rounded-xl border-2 border-red-500 bg-red-50 text-red-700 font-bold" : "py-2.5 rounded-xl border-2 border-gray-200 bg-gray-50 text-gray-500 font-bold";
+            document.getElementById('heat-induction').className = h === 'induction' ? "py-2.5 rounded-xl border-2 border-red-500 bg-red-50 text-red-700 font-bold" : "py-2.5 rounded-xl border-2 border-gray-200 bg-gray-50 text-gray-500 font-bold";
+        }
+
+        function selectEgg(e) {
+            eggType = e;
+            ['none', 'half', 'full'].forEach(type => {
+                const el = document.getElementById(`egg-${type}`);
+                el.className = type === e ? "py-2 border-2 rounded-lg bg-red-50 border-red-500 text-red-700 text-xs font-bold" : "py-2 border-2 rounded-lg border-gray-200 text-xs font-bold";
+            });
+        }
+
+        function generateRecipe() {
+            const t = translations[lang];
+            const ramen = ramenData[document.getElementById('ramen-type').value];
+            const toppings = Array.from(document.querySelectorAll('.topping-check:checked')).map(cb => {
+                return document.getElementById(`t-${cb.value}`).innerText;
+            });
+
+            steps = [];
+            // Step 1: Water
+            steps.push({
+                title: t.boil_water,
+                instruction: t.boil_desc(heatSource),
+                time: heatSource === 'gas' ? 300 : 210
+            });
+
+            // Step 2: Ramen
+            steps.push({
+                title: t.add_main,
+                instruction: t.add_main_desc,
+                time: ramen.noodleTime
+            });
+
+            // Step 3: Toppings
+            if (toppings.length > 0) {
+                steps.push({
+                    title: t.add_topping,
+                    instruction: t.add_topping_desc(toppings.join(", ")),
+                    time: 30
+                });
+            }
+
+            // Step 4: Egg
+            if (eggType !== 'none') {
+                steps.push({
+                    title: t.add_egg,
+                    instruction: t.add_egg_desc(eggType),
+                    time: eggType === 'half' ? 60 : 120
+                });
+            }
+
+            // Step 5: Finish
+            steps.push({
+                title: t.finish,
+                instruction: t.finish_desc,
+                time: 0
+            });
+
+            startCooking();
+        }
+
+        function startCooking() {
+            document.getElementById('welcome-view').classList.add('hidden');
+            document.getElementById('cooking-view').classList.remove('hidden');
+            currentStepIdx = 0;
+            loadStep();
+        }
+
+        function loadStep() {
+            clearInterval(timerInterval);
+            isPaused = true;
+            const s = steps[currentStepIdx];
+            totalStepTime = s.time;
+            timeLeft = s.time;
+            
+            document.getElementById('step-badge').innerText = `Step ${currentStepIdx + 1}`;
+            document.getElementById('step-title').innerText = s.title;
+            document.getElementById('step-instruction').innerText = s.instruction;
+            document.getElementById('status-label').innerText = translations[lang].ready;
+            document.getElementById('play-text').innerText = translations[lang].start;
+            document.getElementById('play-icon').innerText = "▶";
+            document.getElementById('next-text').innerText = translations[lang].next;
+
+            updateTimerUI();
+            announce(`${s.title}. ${s.instruction}`);
+        }
+
+        function updateTimerUI() {
+            const m = Math.floor(timeLeft / 60);
+            const s = timeLeft % 60;
+            document.getElementById('timer-text').innerText = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            
+            const progress = document.getElementById('progress-bar');
+            const offset = totalStepTime > 0 ? (timeLeft / totalStepTime) * 942.48 : 0;
+            progress.style.strokeDashoffset = 942.48 - offset;
+        }
+
+        function togglePlay() {
+            if (timeLeft <= 0 && currentStepIdx < steps.length - 1) return;
+
+            if (isPaused) {
+                isPaused = false;
+                document.getElementById('play-text').innerText = translations[lang].pause;
+                document.getElementById('play-icon').innerText = "⏸";
+                document.getElementById('status-label').innerText = "COOKING";
+                
+                timerInterval = setInterval(() => {
+                    timeLeft--;
+                    updateTimerUI();
+                    if (timeLeft <= 0) {
+                        clearInterval(timerInterval);
+                        isPaused = true;
+                        document.getElementById('status-label').innerText = "COMPLETED";
+                        announce(translations[lang].done);
+                    }
+                }, 1000);
+            } else {
+                isPaused = true;
+                clearInterval(timerInterval);
+                document.getElementById('play-text').innerText = translations[lang].start;
+                document.getElementById('play-icon').innerText = "▶";
+                document.getElementById('status-label').innerText = "PAUSED";
+            }
+        }
+
+        // --- Event Listeners ---
+        document.getElementById('btn-create-recipe').addEventListener('click', generateRecipe);
+        document.getElementById('btn-play-pause').addEventListener('click', togglePlay);
+        document.getElementById('btn-skip').addEventListener('click', () => {
+            if (currentStepIdx < steps.length - 1) {
+                currentStepIdx++;
+                loadStep();
+            }
+        });
+        document.getElementById('lang-select').addEventListener('change', (e) => {
+            lang = e.target.value;
+            // Immediate UI update for basic labels
+            document.getElementById('btn-create-recipe').innerText = translations[lang].start + " (Recipe)";
+        });
+
+    </script>
+</body>
+</html>
+
+
